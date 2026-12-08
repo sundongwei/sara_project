@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SARA: Semantic-Aware Rigid Alignment for Satellite-Assisted Scene Completion</title>
+<meta name="description" content="SARA couples shared satellite–ground pose estimation (SR-IRLS) with selective satellite fusion for 3D semantic scene completion.">
+<style>
+  :root{
+    --accent:#3677bd; --accent-dark:#24527f; --ink:#1c2733; --muted:#5b6b7c;
+    --line:#e3e9ef; --bg:#f6f8fa; --card:#ffffff; --hl:#eaf2fb;
+    --faint:#8a93a1; --soft:#f4f6f9; --r1:#b02418; --r2:#2f8f14; --r3:#0032c8;
+    --sans:"Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --head:"Google Sans","Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:#fff;line-height:1.6;font-size:16px;-webkit-font-smoothing:antialiased}
+  .container{max-width:1120px;margin:0 auto;padding:0 20px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ---------- hero ---------- */
+  header{padding:64px 0 10px;background:#fff;border-bottom:none}
+  .hero-inner{text-align:center;max-width:1100px;margin:0 auto;padding:0 20px}
+  h1{font:700 clamp(26px,3.2vw,40px)/1.2 var(--head);letter-spacing:-.015em;margin:0 auto 18px;color:var(--ink);text-wrap:balance}
+  h1 .name{color:var(--accent-dark)}
+  .authors{font:600 17px/1.5 var(--head);color:var(--ink);display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px;margin-bottom:6px}
+  .venue{color:var(--muted);font-size:15px;margin-bottom:24px}
+  .buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 20px;border-radius:999px;border:none;
+       background:#2b2f36;color:#fff;font:500 15px/1.2 var(--head);text-decoration:none;transition:background .15s,transform .15s}
+  .btn:hover{background:#12151a;transform:translateY(-1px);text-decoration:none;color:#fff}
+  .btn.accent{background:var(--accent)} .btn.accent:hover{background:#2f74bd}
+  .btn.soon{opacity:.5;cursor:default}
+  .btn.soon:hover{transform:none;background:#2b2f36}
+  .btn em{font-style:normal;opacity:.6;font-size:.86em;margin-left:2px}
+
+  /* ---------- tldr ---------- */
+  .tldr{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:18px 26px;margin:26px 0 8px;font-size:17px;text-align:center;text-wrap:pretty}
+  .tldr b{color:var(--accent-dark);font-family:var(--head)}
+
+  /* ---------- sections ---------- */
+  section{padding:34px 0 8px}
+  h2{font:500 28px/1.3 var(--head);margin:0 0 10px;letter-spacing:-.012em;text-wrap:balance}
+  h2::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:10px}
+  .sub{font-size:14.5px;color:var(--muted);margin:10px 0 18px;text-align:justify}
+  .abstract{font-size:16.5px;text-align:justify}
+  .abstract b{color:var(--accent-dark)}
+
+  /* ---------- 3D viewer ---------- */
+  .viewer{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(16,40,70,.06)}
+  .v-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:#fbfcfe}
+  .v-top .lbl{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:none;background:#fff;padding:6px 13px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--accent);color:#fff}
+  .v-framechips{display:flex;gap:6px;flex-wrap:wrap}
+  .v-framechips button{padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
+  .v-framechips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .v-build{padding:6px 13px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink);margin-left:auto}
+  .v-build:hover{border-color:var(--accent);color:var(--accent)}
+  .v-grid{display:grid;grid-template-columns:320px 1fr;gap:0}
+  @media(max-width:880px){.v-grid{grid-template-columns:1fr}}
+  .v-inputs{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+  @media(max-width:880px){.v-inputs{border-right:none;border-bottom:1px solid var(--line)}}
+  .v-img{position:relative}
+  .v-img img{width:100%;display:block;border-radius:8px;border:1px solid var(--line)}
+  .v-img .tag{position:absolute;left:8px;bottom:8px;background:rgba(15,20,32,.72);color:#dfe8f2;font-size:11.5px;padding:2px 8px;border-radius:5px}
+  .v-score{background:#f0f4f8;border-radius:8px;padding:10px 12px;font-size:13px}
+  .v-score table{width:100%;min-width:0;border-collapse:collapse;font-size:12.6px}
+  .v-score td{padding:3px 4px;font-variant-numeric:tabular-nums;border-bottom:none;text-align:left}
+  .v-score td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+  .v-score tr.gt td{color:var(--muted);font-style:italic}
+  .v-score tbody tr{cursor:pointer}
+  .v-score tbody tr:hover td{background:rgba(54,119,189,.08)}
+  .v-score tr.on td{color:var(--accent-dark);font-weight:700}
+  .v-score .head{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin-bottom:6px}
+  .v-legend{display:flex;flex-wrap:wrap;gap:5px}
+  .v-legend span{display:inline-flex;align-items:center;gap:5px;font-size:11.6px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);cursor:pointer;user-select:none;color:var(--muted)}
+  .v-legend span i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .v-legend span.off{opacity:.35}
+  .v-canvas-wrap{position:relative;background:#0f1420;min-height:560px}
+  #v-canvas{display:block;width:100%;height:600px;cursor:grab}
+  #v-canvas:active{cursor:grabbing}
+  .v-hint{position:absolute;right:12px;bottom:10px;background:rgba(15,20,32,.6);color:#8fa2b8;font-size:11.5px;padding:3px 9px;border-radius:5px;pointer-events:none}
+  .v-method-tag{position:absolute;left:12px;top:10px;background:rgba(15,20,32,.72);color:#dfe8f2;font-size:12px;padding:3px 10px;border-radius:5px;pointer-events:none}
+  .v-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,20,32,.55);color:#cfdcea;font-size:13.5px;gap:10px}
+  .v-load i{width:16px;height:16px;border:2px solid #4a6076;border-top-color:#cfdcea;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- step demo (registration) ---------- */
+  .demo{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(16,40,70,.06)}
+  .demo-grid{display:grid;grid-template-columns:1fr 300px;gap:18px;padding:20px}
+  @media(max-width:820px){.demo-grid{grid-template-columns:1fr}}
+  .demo-stage{background:#0f1420;border-radius:8px;min-height:380px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .demo-stage img{max-width:100%;max-height:560px;object-fit:contain;display:block}
+  .demo-side{display:flex;flex-direction:column;gap:12px}
+  .step-title{font-size:16.5px;font-weight:700;color:var(--accent-dark);margin:0}
+  .step-cap{font-size:14.5px;color:var(--ink);margin:0}
+  .dots{display:flex;flex-wrap:wrap;gap:6px}
+  .dots span{width:9px;height:9px;border-radius:50%;background:#ccd6e0;cursor:pointer;transition:all .15s}
+  .dots span.on{background:var(--accent);transform:scale(1.25)}
+  .demo-ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
+  .demo-ctrl button{padding:7px 14px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+  .demo-ctrl button:hover{border-color:var(--accent);color:var(--accent)}
+  .demo-ctrl .count{color:var(--muted);font-size:13px;margin-left:auto;font-variant-numeric:tabular-nums}
+  .demo-note{font-size:12.5px;color:var(--muted);padding:0 20px 16px;margin:0}
+
+  /* ---------- figures ---------- */
+  .fig{margin:22px 0}
+  .fig img{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+  .fig .cap{font-size:14px;color:var(--muted);margin-top:10px;text-align:justify}
+  .fig .cap b{color:var(--ink)}
+  .abs-row{display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:start}
+  @media(max-width:820px){.abs-row{grid-template-columns:1fr}}
+  .abs-row .fig{margin:0}
+  .method-row{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;align-items:stretch;margin:20px 0}
+  @media(max-width:820px){.method-row{grid-template-columns:1fr}}
+  .method-row .fig{margin:0}
+  .mstack{display:flex;flex-direction:column;gap:12px}
+  .mcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .mcard h3{margin:0 0 8px;font-size:15.5px;color:var(--accent-dark)}
+  .mcard p{margin:0;font-size:13.8px;color:var(--muted)}
+
+  /* ---------- tables ---------- */
+  .tbl-cap{font-size:13.5px;color:var(--muted);margin:8px 2px 0;text-align:justify}
+  .tbl-cap b{color:var(--ink)}
+
+  /* ---------- chart ---------- */
+  .chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px 12px;margin:18px 0}
+  .chart h3{margin:0 0 4px;font-size:16px}
+  .chart .sub{font-size:13px;color:var(--muted);margin-bottom:14px}
+  .bar-row{display:grid;grid-template-columns:110px 1fr 64px;align-items:center;gap:12px;margin:7px 0}
+  .bar-row .lbl{font-size:13.5px;text-align:right;color:var(--ink)}
+  .bar-track{background:#eef2f6;border-radius:4px;height:18px;position:relative;overflow:hidden}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),#5c9bd6);border-radius:4px}
+  .bar-row .val{font-size:13.5px;font-weight:700;color:var(--accent-dark);font-variant-numeric:tabular-nums}
+
+
+  /* ---------- registration player ---------- */
+  .reg-grid{display:grid;grid-template-columns:520px 1fr;gap:18px;padding:20px}
+  @media(max-width:900px){.reg-grid{grid-template-columns:1fr}}
+  .demo-stage{position:relative;background:#0f1420;border-radius:8px;overflow:hidden}
+  .demo-stage img{max-width:100%;max-height:560px;object-fit:contain;display:block}
+  #reg-move{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;will-change:transform}
+  .reg-ghost{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.8;pointer-events:none}
+  .reg-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .32s ease}
+  .reg-tag{position:absolute;left:12px;top:10px;background:rgba(15,20,32,.72);color:#dfe8f2;font-size:12px;padding:3px 10px;border-radius:5px}
+  .reg-readout{background:#f0f4f8;border-radius:8px;padding:10px 14px}
+  .reg-readout .head{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin-bottom:5px}
+  .reg-readout .mono{font-family:Consolas,Menlo,monospace;font-size:13.5px;color:var(--ink);line-height:1.6}
+  .reg-readout table{min-width:0;width:100%;border-collapse:collapse;font-size:12.6px}
+  .reg-readout td{padding:3px 4px;border-bottom:none;text-align:left;white-space:nowrap}
+  .reg-readout td:last-child{text-align:right;font-weight:600}
+  .reg-readout tr.gt td{color:var(--muted);font-style:italic}
+  .reg-readout tbody tr{cursor:pointer}
+  .reg-readout tbody tr:hover td{background:rgba(54,119,189,.08)}
+  .reg-readout tr.on td{color:var(--accent-dark);font-weight:700}
+  .reg-scrubrow{display:flex;align-items:center;gap:14px;padding:14px 20px 18px;border-top:1px solid var(--line);background:#fbfcfe}
+  .reg-scrubrow .scrub-lbl{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .reg-scrubrow input[type=range]{flex:1;accent-color:var(--accent);height:6px;cursor:pointer}
+
+  /* ---------- bibtex ---------- */
+  .bib{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+  pre{margin:0;font-family:Consolas,Menlo,monospace;font-size:13px;white-space:pre-wrap;color:var(--ink)}
+  #copybib{position:absolute;top:12px;right:12px;padding:5px 12px;font-size:12.5px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+  #copybib:hover{border-color:var(--accent);color:var(--accent)}
+
+  footer{margin:44px 0 0;border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color:var(--muted)}
+  .foot-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .template-credit{font-size:11.5px;opacity:.75;margin-top:8px}
+
+  /* ===================== v4: results / video / tables ===================== */
+  .container{max-width:1120px}
+  section{padding:38px 0 6px}
+  .sub{font-size:15px;color:var(--muted);margin:6px 0 18px;text-align:justify;text-wrap:pretty}
+  .abstract{font-size:16px;text-align:justify;hyphens:auto}
+
+  /* video */
+  .video{margin:22px 0 4px}
+  .video video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;
+    box-shadow:0 14px 40px -18px rgba(16,24,40,.45)}
+  .video figcaption,.paper-result figcaption{color:var(--muted);font-size:14.5px;margin-top:12px;text-align:center;text-wrap:balance;line-height:1.6}
+  .video figcaption b,.paper-result figcaption b{color:var(--ink);font-weight:600}
+
+  /* pill tabs */
+  .res-lead{max-width:860px;margin:4px auto 16px;text-align:center;color:var(--muted);font-size:15px;text-wrap:pretty}
+  .file-note{max-width:1100px;margin:14px auto 0;padding:11px 16px;border:1px solid #e6c27a;background:#fff8e3;color:#6b4e12;
+    border-radius:10px;font-size:14px;line-height:1.55}
+  .file-note code{font-family:var(--mono);background:#fff;border:1px solid #eadcb8;border-radius:4px;padding:0 5px}
+  .rk{display:inline-flex;align-items:center;gap:5px;margin:0 6px;font-size:13.5px;color:var(--ink)}
+  .rk i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .rk i.r1{background:var(--r1)}.rk i.r2{background:var(--r2)}.rk i.r3{background:var(--r3)}
+  .seg{display:flex;justify-content:center;gap:4px;margin:4px auto 6px;padding:4px;background:var(--soft);
+    border:1px solid var(--line);border-radius:999px;width:fit-content;max-width:100%;flex-wrap:wrap}
+  .seg-b{border:0;background:transparent;color:var(--muted);font:500 14.5px/1 var(--head);padding:9px 16px;
+    border-radius:999px;cursor:pointer;transition:background .15s,color .15s}
+  .seg-b:hover{color:var(--ink)}
+  .seg-b[aria-selected="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.12)}
+  .res-pane[hidden]{display:none}
+  .res-pane{animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .paper-result{margin:26px auto 0}
+  .fig-head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;font-size:14.5px;color:var(--muted)}
+  .fig-head b{font:500 13px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-dark);
+    background:var(--hl);padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  .two-col.wide-left{grid-template-columns:1.5fr 1fr}
+  @media(max-width:900px){.two-col,.two-col.wide-left{grid-template-columns:1fr}}
+
+  /* data tables — compact so all classes fit one screen (no horizontal scroll) */
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff;max-width:100%}
+  table.res{border-collapse:collapse;width:100%;font:500 12.5px/1.25 var(--sans);font-variant-numeric:tabular-nums;
+    white-space:nowrap;margin:0;min-width:0;table-layout:auto}
+  table.res th,table.res td{padding:6px 2px;text-align:center;border-bottom:1px solid var(--line);background:transparent}
+  table.res thead th{font:500 10.5px/1.1 var(--head);color:var(--muted);background:var(--soft);vertical-align:bottom;padding:6px 2px}
+  table.res th.grp{font:500 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint);padding-bottom:5px}
+  table.res th .cls{display:block;font-weight:600;color:var(--ink);font-size:10.5px;line-height:1.12;white-space:normal;max-width:52px;margin:0 auto}
+  table.res th small{display:block;font-weight:400;color:var(--faint);font-size:9.5px;font-family:var(--mono);margin-top:2px}
+  .star{font-style:normal;color:#d9a400;font-size:10px;margin-left:1px}
+  table.res td.l,table.res th.l{text-align:left}
+  table.res th.l{white-space:nowrap;padding-left:9px}
+  table.res td.l{padding-left:9px;padding-right:2px;max-width:96px;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  table.res td.in{color:var(--faint);font-family:var(--mono);font-size:9.8px;padding:6px 3px}
+  table.res td.n{font-family:var(--mono);font-size:11.2px;padding:6px 2px;letter-spacing:-.02em}
+  table.res td.n.r1,table.res td.n.b{color:var(--r1);font-weight:700}
+  table.res td.n.r2{color:var(--r2);font-weight:700}
+  table.res td.n.r3{color:var(--r3);font-weight:700}
+  table.res td.n.u{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px}
+  table.res tbody tr:hover:not(.group):not(.ours) td{background:#f7fafd}
+  table.res tr.group td{text-align:left;font:500 11px/1 var(--mono);letter-spacing:.05em;color:var(--faint);
+    background:#fbfcfd;padding:6px 10px}
+  table.res tr.ours td{background:var(--hl);font-weight:700;border-top:1.5px solid var(--accent);border-bottom:1.5px solid var(--accent)}
+  table.res tr.ours td.l b{color:var(--accent-dark)}
+  table.res.slim td,table.res.slim th{padding:8px 12px}
+  table.res.slim{font-size:14px}
+  table.res.slim td.n{font-size:13.5px}
+  table.res.slim td.l{max-width:none}
+
+  /* gain chart restyle */
+  .chart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px 10px;margin:0}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 64px;align-items:center;gap:14px;margin:8px 0}
+  .bar-track{background:var(--soft);border:1px solid var(--line);border-radius:4px;height:20px}
+  .bar-fill{background:linear-gradient(90deg,var(--accent),#5c9bd6)}
+  .bar-row .lbl{font-size:13.5px}
+  .bar-row .val{font-family:var(--mono);font-size:13px;font-weight:500}
+
+  /* ---------- mIoU bar charts (main results) ---------- */
+  .barchart{border:1px solid var(--line);border-radius:12px;background:#fff;padding:16px 20px 14px;margin:0}
+  .brow{display:grid;grid-template-columns:132px 1fr 58px;align-items:center;gap:12px;height:27px;
+    border-radius:6px;padding:0 6px 0 0}
+  .brow:hover{background:#f7fafd}
+  .bname{font-size:13px;text-align:right;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btrack{display:block;height:15px;background:var(--soft);border-radius:4px;overflow:hidden}
+  .btrack i{display:block;height:100%;border-radius:4px;background:#9dbfe3;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+  .bval{font:500 12.5px var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+  .brow.lidar .bname{color:var(--faint);font-style:italic}
+  .brow.lidar .btrack i{background:#d3dbe4}
+  .brow.lidar .bval{color:var(--faint)}
+  .brow.ours{background:var(--hl);box-shadow:inset 3px 0 0 var(--accent)}
+  .brow.ours .bname{color:var(--accent-dark);font-weight:700}
+  .brow.ours .btrack{background:#dcebf9}
+  .brow.ours .btrack i{background:var(--accent)}
+  .brow.ours .bval{color:var(--accent-dark);font-weight:700}
+  .res-lead.small{font-size:13px;margin:10px 2px 8px;text-align:left;color:var(--faint)}
+  @media(max-width:760px){.brow{grid-template-columns:96px 1fr 52px;gap:8px;height:25px}.bname{font-size:12px}}
+
+  /* ---------- folded per-class table ---------- */
+  .tablefold{margin-top:14px}
+  .tablefold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;
+    font-size:14px;color:var(--accent-dark);font-weight:600;padding:10px 14px;border:1px dashed var(--line);
+    border-radius:10px;background:#fbfcfd;transition:background .15s,border-color .15s}
+  .tablefold>summary::-webkit-details-marker{display:none}
+  .tablefold>summary:hover{background:var(--hl);border-color:var(--accent)}
+  .tablefold>summary i{font-style:normal;font-weight:400;color:var(--faint);font-size:12.5px;margin-left:auto}
+  .tablefold[open]>summary i{display:none}
+  .tablefold[open]>summary{border-style:solid;border-color:var(--accent);background:var(--hl);
+    border-radius:10px 10px 0 0;border-bottom:none}
+  .tablefold[open]>summary::before{content:"▾";font-size:12px}
+  .tablefold:not([open])>summary::before{content:"▸";font-size:12px}
+  .tablefold .fig-head{margin:12px 2px 8px}
+  .tablefold .table-wrap{border-radius:0 0 12px 12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hero-inner">
+    <h1><span class="name">SARA</span>: Semantic-Aware Rigid Alignment for Satellite-Assisted Scene Completion</h1>
+    <div class="buttons">
+      <a class="btn accent soon" href="javascript:void(0)">Paper <em>soon</em></a>
+      <a class="btn soon" href="javascript:void(0)">arXiv <em>soon</em></a>
+      <a class="btn soon" href="javascript:void(0)">Code <em>soon</em></a>
+      <a class="btn" href="#video">Video</a>
+      <a class="btn" href="#hero">Interactive</a>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="tldr">
+    <b>TL;DR:</b> SARA treats satellite–ground alignment as a shared planar pose
+    (translation + yaw) solved by a semantic robust IRLS solver (SR-IRLS) on a fixed support,
+    then injects satellite evidence into 3D semantic scene completion only where
+    registration quality and local semantic suitability allow it — improving on SGFormer's
+    published IoU for all seven layout classes on SemanticKITTI, most on
+    <b>parking (+8.49)</b> and <b>road (+2.77)</b>.
+  </div>
+
+  <!-- ================= VIDEO ================= -->
+  <section id="video">
+    <figure class="video">
+      <video src="assets/sara_drive_demo_v3_nav.mp4" autoplay muted loop playsinline controls
+             preload="metadata" poster=""></video>
+      <figcaption><b>SARA on a drive.</b> Ten consecutive seconds (100 frames, SemanticKITTI sequence 08).
+      Left: the ground camera with the driven route overlaid. Right: the predicted 3D semantic voxel scene from
+      the ego view, with a top-down ground-truth mini-map. Every frame is a single forward pass of one SARA
+      checkpoint — no temporal fusion, no post-processing.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ================= HERO 3D VIEWER ================= -->
+  <section id="hero">
+    <h2>From a single frame to a completed scene</h2>
+    <p class="sub">SARA sees <b>one ground camera image</b> and <b>one satellite tile</b> — and completes a full
+    3D semantic voxel scene, including surfaces the street-level camera never observed. The eight frames below,
+    picked where SARA gains per-frame mIoU over every compared method, are rendered live from raw prediction dumps
+    (SemanticKITTI validation, sequence 08). Per-frame IoU is computed on the same dumps; it is an illustrative
+    metric, not the dataset-level mIoU reported in the paper. <b>Drag to rotate · wheel to zoom · right-drag to pan.</b> Click a method name in the
+    score list to compare SARA against SGFormer and the ground truth, click classes to isolate them.</p>
+    <div class="viewer">
+      <div class="v-top">
+        <span class="lbl">FRAME</span>
+        <div class="v-framechips" id="frame-chips"></div>
+        <button class="v-build" id="replay-btn" title="Replay the voxel build-up">▶ Replay build-up</button>
+      </div>
+      <div class="v-grid">
+        <div class="v-inputs">
+          <div class="v-img"><img id="in-ground" alt="ground camera image"><span class="tag">Ground camera input</span></div>
+          <div class="v-img"><img id="in-sat" alt="satellite tile"><span class="tag">Satellite tile</span></div>
+          <div class="v-score">
+            <div class="head">THIS FRAME · mIoU / SC IoU</div>
+            <table id="score-table"></table>
+          </div>
+          <div>
+            <div class="v-score head" style="background:none;padding:0;margin-bottom:6px">CLASSES · click to isolate</div>
+            <div class="v-legend" id="v-legend"></div>
+          </div>
+        </div>
+        <div class="v-canvas-wrap">
+          <canvas id="v-canvas"></canvas>
+          <span class="v-method-tag" id="v-method-tag"></span>
+          <span class="v-hint">drag rotate · wheel zoom · right-drag pan</span>
+          <div class="v-load" id="v-load" style="display:none"><i></i><span id="v-load-text">loading voxel scene…</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= REGISTRATION ================= -->
+  <section id="register">
+    <h2>Watch the satellite snap into place</h2>
+    <p class="sub">The pre-registered satellite tile arrives about <b>3 m (−2.11 m, +2.19 m) and 5.7°</b> off.
+    SR-IRLS sweeps 27 coarse candidates (±2 m, ±0.1 rad), locks the best, and refines the shared planar pose
+    (translation + yaw) with 10 IRLS iterations on joint feature–semantic residuals. One real forward pass
+    (SSCBench-KITTI-360, seq 0006, frame 006300); the <b>cyan outline</b> marks the aligned footprint. On-screen
+    motion overshoots to <b>×4</b> mid-way for visibility — the readout follows the logged solver trace.</p>
+    <div class="demo">
+      <div class="reg-grid">
+        <div class="demo-stage" style="min-height:0">
+          <img id="reg-move" src="assets/regseq/init.webp" alt="satellite at current pose" draggable="false">
+          <img src="assets/regseq/target_outline.png" class="reg-ghost" alt="" draggable="false">
+          <span class="reg-tag" id="reg-tag">initial pose</span>
+        </div>
+        <div class="demo-side">
+          <div style="display:flex;gap:10px">
+            <div class="v-img" style="flex:1.9"><img src="assets/regseq/thumb_ground.webp" alt="ground photo"><span class="tag" style="position:absolute;left:8px;bottom:8px;background:rgba(15,20,32,.72);color:#dfe8f2;font-size:11px;padding:2px 7px;border-radius:5px">Ground photo</span></div>
+            <div class="v-img" style="flex:1"><img src="assets/regseq/thumb_sat.webp" alt="satellite tile"><span class="tag" style="position:absolute;left:8px;bottom:8px;background:rgba(15,20,32,.72);color:#dfe8f2;font-size:11px;padding:2px 7px;border-radius:5px">Tile</span></div>
+          </div>
+          <div class="reg-readout">
+            <div class="head">TRUE POSE CORRECTION Δξ (m, m, °) · ENERGY E</div>
+            <div class="mono" id="reg-pose">Δξ = (0.00, 0.00, 0.00)</div>
+            <div class="mono" id="reg-energy">E = 0.013511</div>
+          </div>
+          <p class="step-cap" id="reg-cap"></p>
+          <div class="demo-ctrl" style="margin-top:auto">
+            <button id="reg-playbtn" onclick="regToggle()">▶ Play</button>
+          </div>
+        </div>
+      </div>
+      <div class="reg-scrubrow">
+        <span class="scrub-lbl">ξ init</span>
+        <input type="range" id="reg-slider" min="0" max="1000" value="0">
+        <span class="scrub-lbl">After SR-IRLS</span>
+      </div>
+    </div>
+  </section>
+
+  
+
+  <!-- ================= ABSTRACT ================= -->
+  
+
+  <!-- ================= METHOD ================= -->
+  <section id="method">
+    <h2>How SARA works</h2>
+    <div class="abs-row">
+      <div class="fig" style="margin:0">
+        <img src="assets/fig2_framework.webp" alt="SARA framework overview">
+        <p class="cap"><b>Overview.</b> The ground branch lifts image features into voxels using cached depth
+        and compresses them into bird's-eye view (BEV). SR-IRLS matches ground and satellite BEV features and
+        static-semantic probabilities on a fixed domain. The estimated pose aligns satellite features for
+        selective voxel fusion, which uses local compatibility and registration validity to guide 3D prediction.</p>
+      </div>
+      <div>
+        <h2 style="margin-bottom:10px">Abstract</h2>
+        <p class="abstract">
+      Satellite imagery provides wide-area scene context for 3D semantic scene completion beyond the
+      ground camera's field of view. However, localization errors introduce global spatial misalignment,
+      while viewpoint and temporal differences produce locally inconsistent observations, particularly for
+      dynamic objects. To address these issues, we propose <b>SARA</b>, a semantic-aware rigid alignment
+      framework that couples shared pose estimation with selective satellite fusion. Specifically, SARA
+      formulates satellite–ground alignment as a three-degree-of-freedom planar transformation, allowing
+      correspondences across the scene to constrain a common translation and yaw. To further suppress
+      inconsistent matches, its semantic robust iteratively reweighted least-squares solver
+      (<b>SR-IRLS</b>) minimizes a joint feature–semantic objective on fixed spatial support, using
+      blockwise robust weighting. Building on this alignment, coarse-to-fine optimization refines the pose,
+      with updates assessed against the original robust objective and local observability checks detecting
+      insufficient pose constraints. Experiments on the SSCBench–KITTI–360 and SemanticKITTI show that SARA
+      achieves competitive semantic scene completion performance; moreover, controlled perturbation studies
+      indicate that rigid alignment reduces sensitivity to localization errors. Finally, by retaining
+      reliable overhead context while limiting satellite contributions according to predicted dynamics and
+      registration reliability, SARA supports scene layout prediction without amplifying misaligned or
+      dynamic observations.
+    </p>
+      </div>
+    </div>
+    <div class="method-row">
+      <div class="fig" style="margin:0">
+        <img src="assets/fig3_srirls.png" alt="SR-IRLS solver">
+        <p class="cap"><b>SR-IRLS.</b> Correspondences are matched on a fixed support domain; blockwise robust
+        weights suppress mismatched regions; the shared planar pose (translation + yaw) is refined iteratively
+        with a quality flag for downstream fusion.</p>
+      </div>
+      <div class="mstack">
+        <div class="mcard" style="flex:1;display:flex;flex-direction:column;justify-content:center">
+          <h3>I. Coarse initialization</h3>
+          <p>A 27-candidate sweep over translation (±2 m) and yaw (±0.1 rad) scores candidates on the fixed
+          comparison domain, keeping only those that cover it, and hands the best one to continuous refinement.</p>
+        </div>
+        <div class="mcard" style="flex:1;display:flex;flex-direction:column;justify-content:center">
+          <h3>II. SR-IRLS refinement</h3>
+          <p>Each block of the joint feature–semantic residuals receives one robust Huber weight, limiting the
+          influence of inconsistent matches; 10 outer iterations with an analytic Jacobian refine the shared planar
+          pose.</p>
+        </div>
+        <div class="mcard" style="flex:1;display:flex;flex-direction:column;justify-content:center">
+          <h3>III. Pose validity &amp; selective fusion</h3>
+          <p>Updates are accepted only against the original robust objective; observability checks flag weak
+          constraints. The gate scales satellite injection by compatibility, dynamics, coverage, and registration quality.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RESULTS ================= -->
+  <section id="results">
+    <h2>Results</h2>
+    <p class="res-lead">Two benchmarks. SARA uses ground and satellite images with precomputed stereo depth (G+S+D)
+    — the same input set as SGFormer, without LiDAR or OpenStreetMap. Bars show mIoU; LiDAR rows are grayed out
+    as reference. The full per-class tables are folded underneath each chart.</p>
+
+    <div class="seg" role="tablist" aria-label="Results">
+      <button class="seg-b" role="tab" aria-selected="true"  data-t="pane-main">Main results</button>
+      <button class="seg-b" role="tab" aria-selected="false" data-t="pane-abl">Ablations</button>
+      <button class="seg-b" role="tab" aria-selected="false" data-t="pane-rob">Robustness &amp; extension</button>
+    </div>
+
+    <div class="res-pane" id="pane-main" role="tabpanel">
+      <figure class="paper-result">
+        <div class="fig-head"><b>Chart 1</b><span>SemanticKITTI validation — mIoU on the 815 labeled frames of sequence 08. SARA's checkpoint is selected on this same split (a model-selection result, as stated in the paper); other rows reproduce published validation scores.</span></div>
+<div class="barchart" id="chart-sk-miou">
+<div class="brow" title="Found.SSC-L · G+D+St+P · mIoU 20.36 · IoU 47.91"><span class="bname">Found.SSC-L</span><span class="btrack"><i style="width:96.15%"></i></span><span class="bval">20.36</span></div>
+<div class="brow" title="GeoScene · G+S+D+O · mIoU 18.76 · IoU 46.58"><span class="bname">GeoScene</span><span class="btrack"><i style="width:88.60%"></i></span><span class="bval">18.76</span></div>
+<div class="brow ours" title="SARA (Ours) · G+S+D · mIoU 18.70 · IoU 45.58"><span class="bname">SARA (Ours)</span><span class="btrack"><i style="width:88.31%"></i></span><span class="bval">18.70</span></div>
+<div class="brow" title="VLScene · G+P · mIoU 17.83 · IoU 44.69"><span class="bname">VLScene</span><span class="btrack"><i style="width:84.21%"></i></span><span class="bval">17.83</span></div>
+<div class="brow" title="HD²-SSC · G+T · mIoU 17.44 · IoU 47.59"><span class="bname">HD²-SSC</span><span class="btrack"><i style="width:82.36%"></i></span><span class="bval">17.44</span></div>
+<div class="brow" title="Ocean · G+D+P · mIoU 17.39 · IoU 46.40"><span class="bname">Ocean</span><span class="btrack"><i style="width:82.13%"></i></span><span class="bval">17.39</span></div>
+<div class="brow" title="CGFormer · G+D · mIoU 16.87 · IoU 45.99"><span class="bname">CGFormer</span><span class="btrack"><i style="width:79.67%"></i></span><span class="bval">16.87</span></div>
+<div class="brow" title="SGFormer · G+S+D · mIoU 16.68 · IoU 45.01"><span class="bname">SGFormer</span><span class="btrack"><i style="width:78.77%"></i></span><span class="bval">16.68</span></div>
+<div class="brow" title="Symphonies · G+P · mIoU 14.89 · IoU 41.92"><span class="bname">Symphonies</span><span class="btrack"><i style="width:70.32%"></i></span><span class="bval">14.89</span></div>
+<div class="brow" title="H2GFormer · G · mIoU 14.29 · IoU 44.69"><span class="bname">H2GFormer</span><span class="btrack"><i style="width:67.49%"></i></span><span class="bval">14.29</span></div>
+<div class="brow" title="OccFormer · G · mIoU 13.46 · IoU 36.50"><span class="bname">OccFormer</span><span class="btrack"><i style="width:63.57%"></i></span><span class="bval">13.46</span></div>
+<div class="brow" title="VoxFormer-T · G+T+D · mIoU 13.35 · IoU 44.15"><span class="bname">VoxFormer-T</span><span class="btrack"><i style="width:63.05%"></i></span><span class="bval">13.35</span></div>
+<div class="brow" title="MonoScene · G · mIoU 11.08 · IoU 36.86"><span class="bname">MonoScene</span><span class="btrack"><i style="width:52.33%"></i></span><span class="bval">11.08</span></div>
+<div class="brow lidar" title="JS3C-Net · L · mIoU 10.31 · IoU 38.98"><span class="bname">JS3C-Net</span><span class="btrack"><i style="width:48.69%"></i></span><span class="bval">10.31</span></div>
+<div class="brow lidar" title="LMSCNet · L · mIoU 6.70 · IoU 28.61"><span class="bname">LMSCNet</span><span class="btrack"><i style="width:31.64%"></i></span><span class="bval">6.70</span></div>
+</div>
+<details class="tablefold"><summary>Per-class IoU — Table 1 <i>click to expand</i></summary><p class="res-lead small">In this table <span class="rk"><i class="r1"></i>best</span> <span class="rk"><i class="r2"></i>second</span> <span class="rk"><i class="r3"></i>third</span> — the three highest distinct positive scores per column among camera-based and satellite–ground methods (ties share a rank); ★ marks layout classes.</p>
+<div class="fig-head"><b>Table 1</b><span>SemanticKITTI validation — 815 labeled frames of sequence 08, 19 classes.</span></div>
+<div class="table-wrap"><table class="res">
+<thead><tr><th class="l" rowspan="2">Method</th><th rowspan="2">Input</th>
+<th colspan="2" class="grp">Scene completion</th>
+<th colspan="19" class="grp">Class IoU (%)</th></tr>
+<tr><th>IoU ↑</th><th>mIoU ↑</th>
+<th><span class="cls">road<i class="star" title="layout class">★</i></span><small>15.30%</small></th>
+<th><span class="cls">sidewalk<i class="star" title="layout class">★</i></span><small>11.13%</small></th>
+<th><span class="cls">parking<i class="star" title="layout class">★</i></span><small>1.12%</small></th>
+<th><span class="cls">other-grnd.<i class="star" title="layout class">★</i></span><small>0.56%</small></th>
+<th><span class="cls">building<i class="star" title="layout class">★</i></span><small>14.1%</small></th>
+<th><span class="cls">car</span><small>3.92%</small></th>
+<th><span class="cls">truck</span><small>0.16%</small></th>
+<th><span class="cls">bicycle</span><small>0.03%</small></th>
+<th><span class="cls">motorcycle</span><small>0.03%</small></th>
+<th><span class="cls">other-veh.</span><small>0.20%</small></th>
+<th><span class="cls">vegetation<i class="star" title="layout class">★</i></span><small>39.3%</small></th>
+<th><span class="cls">trunk</span><small>0.51%</small></th>
+<th><span class="cls">terrain<i class="star" title="layout class">★</i></span><small>9.17%</small></th>
+<th><span class="cls">person</span><small>0.07%</small></th>
+<th><span class="cls">bicyclist</span><small>0.07%</small></th>
+<th><span class="cls">motorcyclist</span><small>0.05%</small></th>
+<th><span class="cls">fence</span><small>3.90%</small></th>
+<th><span class="cls">pole</span><small>0.29%</small></th>
+<th><span class="cls">traf.-sign</span><small>0.08%</small></th>
+</tr></thead><tbody>
+<tr class="group"><td colspan="23">LiDAR-based methods</td></tr>
+<tr>
+<td class="l"><b>LMSCNet</b></td><td class="in">L</td>
+<td class="n ">28.61</td>
+<td class="n ">6.70</td>
+<td class="n ">40.68</td>
+<td class="n ">18.22</td>
+<td class="n ">4.38</td>
+<td class="n ">0.00</td>
+<td class="n ">10.31</td>
+<td class="n ">18.33</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">13.66</td>
+<td class="n ">0.02</td>
+<td class="n ">20.54</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">1.21</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+</tr>
+<tr>
+<td class="l"><b>JS3C-Net</b></td><td class="in">L</td>
+<td class="n ">38.98</td>
+<td class="n ">10.31</td>
+<td class="n ">50.49</td>
+<td class="n ">23.74</td>
+<td class="n ">11.94</td>
+<td class="n ">0.07</td>
+<td class="n ">15.03</td>
+<td class="n ">24.65</td>
+<td class="n ">4.41</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">6.15</td>
+<td class="n ">18.11</td>
+<td class="n ">4.33</td>
+<td class="n ">26.86</td>
+<td class="n ">0.67</td>
+<td class="n ">0.27</td>
+<td class="n ">0.20</td>
+<td class="n ">3.94</td>
+<td class="n ">3.77</td>
+<td class="n ">1.45</td>
+</tr>
+<tr class="group"><td colspan="23">Camera-based methods</td></tr>
+<tr>
+<td class="l"><b>MonoScene</b></td><td class="in">G</td>
+<td class="n ">36.86</td>
+<td class="n ">11.08</td>
+<td class="n ">56.52</td>
+<td class="n ">26.72</td>
+<td class="n ">14.27</td>
+<td class="n ">0.46</td>
+<td class="n ">14.09</td>
+<td class="n ">23.26</td>
+<td class="n ">6.98</td>
+<td class="n ">0.61</td>
+<td class="n ">0.45</td>
+<td class="n ">1.48</td>
+<td class="n ">17.89</td>
+<td class="n ">2.81</td>
+<td class="n ">29.64</td>
+<td class="n ">1.86</td>
+<td class="n ">1.20</td>
+<td class="n ">0.00</td>
+<td class="n ">5.84</td>
+<td class="n ">4.14</td>
+<td class="n ">2.25</td>
+</tr>
+<tr>
+<td class="l"><b>VoxFormer-T</b></td><td class="in">G+T+D</td>
+<td class="n ">44.15</td>
+<td class="n ">13.35</td>
+<td class="n ">53.57</td>
+<td class="n ">26.52</td>
+<td class="n ">19.69</td>
+<td class="n ">0.42</td>
+<td class="n ">19.54</td>
+<td class="n ">26.54</td>
+<td class="n ">7.26</td>
+<td class="n ">1.28</td>
+<td class="n ">0.56</td>
+<td class="n ">7.81</td>
+<td class="n ">26.10</td>
+<td class="n ">6.10</td>
+<td class="n ">33.06</td>
+<td class="n ">1.93</td>
+<td class="n ">1.97</td>
+<td class="n ">0.00</td>
+<td class="n ">7.31</td>
+<td class="n ">9.15</td>
+<td class="n ">4.94</td>
+</tr>
+<tr>
+<td class="l"><b>OccFormer</b></td><td class="in">G</td>
+<td class="n ">36.50</td>
+<td class="n ">13.46</td>
+<td class="n ">58.85</td>
+<td class="n ">26.88</td>
+<td class="n ">19.61</td>
+<td class="n ">0.31</td>
+<td class="n ">14.40</td>
+<td class="n ">25.09</td>
+<td class="n ">25.53</td>
+<td class="n ">0.81</td>
+<td class="n ">1.19</td>
+<td class="n ">8.52</td>
+<td class="n ">19.63</td>
+<td class="n ">3.93</td>
+<td class="n ">32.62</td>
+<td class="n ">2.78</td>
+<td class="n r3">2.82</td>
+<td class="n ">0.00</td>
+<td class="n ">5.61</td>
+<td class="n ">4.26</td>
+<td class="n ">2.86</td>
+</tr>
+<tr>
+<td class="l"><b>Symphonies</b></td><td class="in">G+P</td>
+<td class="n ">41.92</td>
+<td class="n ">14.89</td>
+<td class="n ">56.37</td>
+<td class="n ">27.58</td>
+<td class="n ">15.28</td>
+<td class="n ">0.95</td>
+<td class="n ">21.64</td>
+<td class="n ">28.68</td>
+<td class="n ">20.44</td>
+<td class="n ">2.54</td>
+<td class="n ">2.82</td>
+<td class="n ">13.89</td>
+<td class="n ">25.72</td>
+<td class="n ">6.60</td>
+<td class="n ">30.87</td>
+<td class="n ">3.52</td>
+<td class="n ">2.24</td>
+<td class="n ">0.00</td>
+<td class="n ">8.40</td>
+<td class="n ">9.57</td>
+<td class="n ">5.76</td>
+</tr>
+<tr>
+<td class="l"><b>H2GFormer</b></td><td class="in">G</td>
+<td class="n ">44.69</td>
+<td class="n ">14.29</td>
+<td class="n ">57.00</td>
+<td class="n ">29.37</td>
+<td class="n ">21.74</td>
+<td class="n ">0.34</td>
+<td class="n ">20.51</td>
+<td class="n ">28.21</td>
+<td class="n ">6.80</td>
+<td class="n ">0.95</td>
+<td class="n ">0.91</td>
+<td class="n ">9.32</td>
+<td class="n ">27.44</td>
+<td class="n ">7.80</td>
+<td class="n ">36.26</td>
+<td class="n ">1.15</td>
+<td class="n ">0.10</td>
+<td class="n ">0.00</td>
+<td class="n ">7.98</td>
+<td class="n ">9.88</td>
+<td class="n ">5.81</td>
+</tr>
+<tr>
+<td class="l"><b>CGFormer</b></td><td class="in">G+D</td>
+<td class="n ">45.99</td>
+<td class="n ">16.87</td>
+<td class="n ">65.51</td>
+<td class="n ">32.31</td>
+<td class="n ">20.82</td>
+<td class="n ">0.16</td>
+<td class="n ">23.52</td>
+<td class="n r2">34.32</td>
+<td class="n ">19.44</td>
+<td class="n r2">4.61</td>
+<td class="n ">2.71</td>
+<td class="n ">7.67</td>
+<td class="n ">26.93</td>
+<td class="n ">8.83</td>
+<td class="n ">39.54</td>
+<td class="n ">2.38</td>
+<td class="n r2">4.08</td>
+<td class="n ">0.00</td>
+<td class="n ">9.20</td>
+<td class="n ">10.67</td>
+<td class="n ">7.84</td>
+</tr>
+<tr>
+<td class="l"><b>VLScene</b></td><td class="in">G+P</td>
+<td class="n ">44.69</td>
+<td class="n ">17.83</td>
+<td class="n ">63.10</td>
+<td class="n ">31.10</td>
+<td class="n r2">24.40</td>
+<td class="n ">0.20</td>
+<td class="n ">24.90</td>
+<td class="n ">33.40</td>
+<td class="n ">30.70</td>
+<td class="n ">1.80</td>
+<td class="n r2">3.60</td>
+<td class="n r3">18.30</td>
+<td class="n ">26.00</td>
+<td class="n ">8.10</td>
+<td class="n ">35.30</td>
+<td class="n r2">4.30</td>
+<td class="n ">2.60</td>
+<td class="n ">0.00</td>
+<td class="n r3">12.10</td>
+<td class="n ">11.90</td>
+<td class="n ">6.30</td>
+</tr>
+<tr>
+<td class="l"><b>Ocean</b></td><td class="in">G+D+P</td>
+<td class="n ">46.40</td>
+<td class="n ">17.39</td>
+<td class="n r3">66.10</td>
+<td class="n r2">34.30</td>
+<td class="n ">21.90</td>
+<td class="n ">0.10</td>
+<td class="n ">23.40</td>
+<td class="n r3">34.00</td>
+<td class="n ">19.30</td>
+<td class="n r3">3.20</td>
+<td class="n ">2.00</td>
+<td class="n ">15.30</td>
+<td class="n ">28.10</td>
+<td class="n ">8.90</td>
+<td class="n r3">40.00</td>
+<td class="n r3">3.70</td>
+<td class="n ">1.20</td>
+<td class="n ">0.00</td>
+<td class="n ">10.30</td>
+<td class="n ">10.80</td>
+<td class="n ">7.80</td>
+</tr>
+<tr>
+<td class="l"><b>Found.SSC-L</b></td><td class="in">G+D+St+P</td>
+<td class="n r1">47.91</td>
+<td class="n r1">20.36</td>
+<td class="n r1">67.37</td>
+<td class="n r3">34.12</td>
+<td class="n ">21.70</td>
+<td class="n ">0.77</td>
+<td class="n r3">27.96</td>
+<td class="n r1">37.08</td>
+<td class="n r1">41.20</td>
+<td class="n r1">5.94</td>
+<td class="n r1">7.07</td>
+<td class="n r1">20.12</td>
+<td class="n r3">28.61</td>
+<td class="n r2">10.95</td>
+<td class="n r1">41.06</td>
+<td class="n r1">5.02</td>
+<td class="n r1">4.15</td>
+<td class="n r1">0.04</td>
+<td class="n r2">13.01</td>
+<td class="n r2">12.65</td>
+<td class="n r2">8.01</td>
+</tr>
+<tr>
+<td class="l"><b>HD²-SSC</b></td><td class="in">G+T</td>
+<td class="n r2">47.59</td>
+<td class="n ">17.44</td>
+<td class="n ">60.80</td>
+<td class="n ">33.12</td>
+<td class="n r3">23.72</td>
+<td class="n ">0.11</td>
+<td class="n r2">28.55</td>
+<td class="n ">32.68</td>
+<td class="n ">24.76</td>
+<td class="n ">1.72</td>
+<td class="n ">0.54</td>
+<td class="n ">10.73</td>
+<td class="n r1">30.90</td>
+<td class="n r1">11.08</td>
+<td class="n ">38.78</td>
+<td class="n ">1.61</td>
+<td class="n ">1.73</td>
+<td class="n ">0.00</td>
+<td class="n ">8.83</td>
+<td class="n r1">13.41</td>
+<td class="n r1">8.34</td>
+</tr>
+<tr class="group"><td colspan="23">Satellite–Ground methods</td></tr>
+<tr>
+<td class="l"><b>SGFormer</b></td><td class="in">G+S+D</td>
+<td class="n ">45.01</td>
+<td class="n ">16.68</td>
+<td class="n ">60.85</td>
+<td class="n ">31.53</td>
+<td class="n ">19.32</td>
+<td class="n r2">2.14</td>
+<td class="n ">26.05</td>
+<td class="n ">32.17</td>
+<td class="n ">20.30</td>
+<td class="n ">2.95</td>
+<td class="n r3">3.10</td>
+<td class="n ">11.55</td>
+<td class="n ">27.11</td>
+<td class="n ">8.28</td>
+<td class="n ">38.47</td>
+<td class="n ">3.66</td>
+<td class="n ">1.49</td>
+<td class="n ">0.00</td>
+<td class="n ">9.28</td>
+<td class="n ">11.58</td>
+<td class="n ">7.22</td>
+</tr>
+<tr>
+<td class="l"><b>GeoScene</b></td><td class="in">G+S+D+O</td>
+<td class="n r3">46.58</td>
+<td class="n r2">18.76</td>
+<td class="n r2">66.70</td>
+<td class="n r1">36.20</td>
+<td class="n ">22.30</td>
+<td class="n r3">1.80</td>
+<td class="n r1">30.10</td>
+<td class="n r3">34.00</td>
+<td class="n r3">32.30</td>
+<td class="n ">1.10</td>
+<td class="n ">2.90</td>
+<td class="n ">13.90</td>
+<td class="n r2">30.30</td>
+<td class="n r3">9.10</td>
+<td class="n r2">40.50</td>
+<td class="n ">2.70</td>
+<td class="n ">2.10</td>
+<td class="n ">0.00</td>
+<td class="n ">10.80</td>
+<td class="n ">11.80</td>
+<td class="n r3">7.90</td>
+</tr>
+<tr class="ours">
+<td class="l"><b>SARA (Ours)</b></td><td class="in">G+S+D</td>
+<td class="n ">45.58</td>
+<td class="n r3">18.70</td>
+<td class="n ">63.62</td>
+<td class="n ">32.04</td>
+<td class="n r1">27.81</td>
+<td class="n r1">2.46</td>
+<td class="n ">26.31</td>
+<td class="n ">32.71</td>
+<td class="n r2">35.74</td>
+<td class="n ">1.63</td>
+<td class="n ">2.55</td>
+<td class="n r2">19.82</td>
+<td class="n ">27.63</td>
+<td class="n ">8.66</td>
+<td class="n ">38.72</td>
+<td class="n ">2.17</td>
+<td class="n ">0.87</td>
+<td class="n ">0.00</td>
+<td class="n r1">13.32</td>
+<td class="n r3">12.35</td>
+<td class="n ">6.98</td>
+</tr>
+</tbody></table></div>
+</details>
+        <figcaption>SARA attains <b>45.58</b> IoU and <b>18.70</b> mIoU. It improves on SGFormer's published IoU for
+        all seven layout classes, most on <b>parking (+8.49)</b> and <b>road (+2.77)</b>. Bicycles and motorcycles
+        remain difficult to reconstruct.</figcaption>
+      </figure>
+      <figure class="paper-result">
+        <div class="fig-head"><b>Chart 2</b><span>SSCBench-KITTI-360 test — mIoU on all 2,165 labeled frames of sequence 0009. Published scores measured on a different frame inventory are contextual comparisons.</span></div>
+<div class="barchart" id="chart-k360-miou">
+<div class="brow" title="Found.SSC-L · G+D+St+P · mIoU 21.78 · IoU 48.61"><span class="bname">Found.SSC-L</span><span class="btrack"><i style="width:96.15%"></i></span><span class="bval">21.78</span></div>
+<div class="brow" title="GeoScene · G+S+D+O · mIoU 21.59 · IoU 49.46"><span class="bname">GeoScene</span><span class="btrack"><i style="width:95.32%"></i></span><span class="bval">21.59</span></div>
+<div class="brow ours" title="SARA (Ours) · G+S+D · mIoU 20.76 · IoU 47.28"><span class="bname">SARA (Ours)</span><span class="btrack"><i style="width:91.65%"></i></span><span class="bval">20.76</span></div>
+<div class="brow" title="HD²-SSC · G+T · mIoU 20.62 · IoU 48.58"><span class="bname">HD²-SSC</span><span class="btrack"><i style="width:91.03%"></i></span><span class="bval">20.62</span></div>
+<div class="brow" title="DISC · G+P · mIoU 20.55 · IoU 47.35"><span class="bname">DISC</span><span class="btrack"><i style="width:90.72%"></i></span><span class="bval">20.55</span></div>
+<div class="brow" title="Ocean · G+D+P · mIoU 20.28 · IoU 48.19"><span class="bname">Ocean</span><span class="btrack"><i style="width:89.53%"></i></span><span class="bval">20.28</span></div>
+<div class="brow" title="ScanSSC · G+St · mIoU 20.14 · IoU 48.29"><span class="bname">ScanSSC</span><span class="btrack"><i style="width:88.91%"></i></span><span class="bval">20.14</span></div>
+<div class="brow" title="CGFormer · G+D · mIoU 20.05 · IoU 48.07"><span class="bname">CGFormer</span><span class="btrack"><i style="width:88.52%"></i></span><span class="bval">20.05</span></div>
+<div class="brow" title="EGS · G+F · mIoU 19.74 · IoU 48.61"><span class="bname">EGS</span><span class="btrack"><i style="width:87.15%"></i></span><span class="bval">19.74</span></div>
+<div class="brow" title="VLScene† · G+P · mIoU 19.10 · IoU 46.08"><span class="bname">VLScene†</span><span class="btrack"><i style="width:84.32%"></i></span><span class="bval">19.10</span></div>
+<div class="brow" title="Symphonies · G+P · mIoU 18.58 · IoU 44.12"><span class="bname">Symphonies</span><span class="btrack"><i style="width:82.03%"></i></span><span class="bval">18.58</span></div>
+<div class="brow" title="SGFormer · G+S+D · mIoU 18.30 · IoU 46.35"><span class="bname">SGFormer</span><span class="btrack"><i style="width:80.79%"></i></span><span class="bval">18.30</span></div>
+<div class="brow" title="OccFormer† · G · mIoU 13.81 · IoU 40.27"><span class="bname">OccFormer†</span><span class="btrack"><i style="width:60.97%"></i></span><span class="bval">13.81</span></div>
+<div class="brow" title="MonoScene · G · mIoU 12.31 · IoU 37.87"><span class="bname">MonoScene</span><span class="btrack"><i style="width:54.35%"></i></span><span class="bval">12.31</span></div>
+<div class="brow" title="VoxFormer-S · G+D · mIoU 11.91 · IoU 38.76"><span class="bname">VoxFormer-S</span><span class="btrack"><i style="width:52.58%"></i></span><span class="bval">11.91</span></div>
+<div class="brow lidar" title="SSCNet · L · mIoU 16.95 · IoU 53.58"><span class="bname">SSCNet</span><span class="btrack"><i style="width:74.83%"></i></span><span class="bval">16.95</span></div>
+<div class="brow lidar" title="LMSCNet · L · mIoU 13.65 · IoU 47.35"><span class="bname">LMSCNet</span><span class="btrack"><i style="width:60.26%"></i></span><span class="bval">13.65</span></div>
+</div>
+<details class="tablefold"><summary>Per-class IoU — Table 2 <i>click to expand</i></summary><p class="res-lead small">In this table <span class="rk"><i class="r1"></i>best</span> <span class="rk"><i class="r2"></i>second</span> <span class="rk"><i class="r3"></i>third</span> — the three highest distinct positive scores per column among camera-based and satellite–ground methods (ties share a rank); ★ marks layout classes.</p>
+<div class="fig-head"><b>Table 2</b><span>SSCBench-KITTI-360 test — 2,165 frames of sequence 0009, 18 classes.</span></div>
+<div class="table-wrap"><table class="res">
+<thead><tr><th class="l" rowspan="2">Method</th><th rowspan="2">Input</th>
+<th colspan="2" class="grp">Scene completion</th>
+<th colspan="18" class="grp">Class IoU (%)</th></tr>
+<tr><th>IoU ↑</th><th>mIoU ↑</th>
+<th><span class="cls">car</span><small>2.85%</small></th>
+<th><span class="cls">bicycle</span><small>0.01%</small></th>
+<th><span class="cls">motorcycle</span><small>0.01%</small></th>
+<th><span class="cls">truck</span><small>0.16%</small></th>
+<th><span class="cls">other-veh.</span><small>5.75%</small></th>
+<th><span class="cls">person</span><small>0.02%</small></th>
+<th><span class="cls">road<i class="star" title="layout class">★</i></span><small>14.98%</small></th>
+<th><span class="cls">parking<i class="star" title="layout class">★</i></span><small>2.31%</small></th>
+<th><span class="cls">sidewalk<i class="star" title="layout class">★</i></span><small>6.43%</small></th>
+<th><span class="cls">other-grnd.<i class="star" title="layout class">★</i></span><small>2.05%</small></th>
+<th><span class="cls">building<i class="star" title="layout class">★</i></span><small>15.67%</small></th>
+<th><span class="cls">fence</span><small>0.96%</small></th>
+<th><span class="cls">vegetation<i class="star" title="layout class">★</i></span><small>41.99%</small></th>
+<th><span class="cls">terrain<i class="star" title="layout class">★</i></span><small>7.10%</small></th>
+<th><span class="cls">pole</span><small>0.22%</small></th>
+<th><span class="cls">traf.-sign</span><small>0.06%</small></th>
+<th><span class="cls">other-struct.<i class="star" title="layout class">★</i></span><small>4.33%</small></th>
+<th><span class="cls">other-obj.</span><small>0.28%</small></th>
+</tr></thead><tbody>
+<tr class="group"><td colspan="22">LiDAR-based methods</td></tr>
+<tr>
+<td class="l"><b>SSCNet</b></td><td class="in">L</td>
+<td class="n ">53.58</td>
+<td class="n ">16.95</td>
+<td class="n ">31.95</td>
+<td class="n ">0.00</td>
+<td class="n ">0.17</td>
+<td class="n ">10.29</td>
+<td class="n ">0.00</td>
+<td class="n ">0.07</td>
+<td class="n ">65.70</td>
+<td class="n ">17.33</td>
+<td class="n ">41.24</td>
+<td class="n ">3.22</td>
+<td class="n ">44.41</td>
+<td class="n ">6.77</td>
+<td class="n ">43.72</td>
+<td class="n ">28.87</td>
+<td class="n ">0.78</td>
+<td class="n ">0.75</td>
+<td class="n ">8.69</td>
+<td class="n ">0.67</td>
+</tr>
+<tr>
+<td class="l"><b>LMSCNet</b></td><td class="in">L</td>
+<td class="n ">47.35</td>
+<td class="n ">13.65</td>
+<td class="n ">20.91</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">0.26</td>
+<td class="n ">0.58</td>
+<td class="n ">0.00</td>
+<td class="n ">62.95</td>
+<td class="n ">13.51</td>
+<td class="n ">33.51</td>
+<td class="n ">0.20</td>
+<td class="n ">43.67</td>
+<td class="n ">0.33</td>
+<td class="n ">40.01</td>
+<td class="n ">26.80</td>
+<td class="n ">0.00</td>
+<td class="n ">0.00</td>
+<td class="n ">3.63</td>
+<td class="n ">0.00</td>
+</tr>
+<tr class="group"><td colspan="22">Camera-based methods</td></tr>
+<tr>
+<td class="l"><b>MonoScene</b></td><td class="in">G</td>
+<td class="n ">37.87</td>
+<td class="n ">12.31</td>
+<td class="n ">19.34</td>
+<td class="n ">0.43</td>
+<td class="n ">0.58</td>
+<td class="n ">8.02</td>
+<td class="n ">2.03</td>
+<td class="n ">0.86</td>
+<td class="n ">48.35</td>
+<td class="n ">11.38</td>
+<td class="n ">28.13</td>
+<td class="n ">3.32</td>
+<td class="n ">32.89</td>
+<td class="n ">3.53</td>
+<td class="n ">26.15</td>
+<td class="n ">16.75</td>
+<td class="n ">6.92</td>
+<td class="n ">5.67</td>
+<td class="n ">4.20</td>
+<td class="n ">3.09</td>
+</tr>
+<tr>
+<td class="l"><b>VoxFormer-S</b></td><td class="in">G+D</td>
+<td class="n ">38.76</td>
+<td class="n ">11.91</td>
+<td class="n ">17.84</td>
+<td class="n ">1.16</td>
+<td class="n ">0.89</td>
+<td class="n ">4.56</td>
+<td class="n ">2.06</td>
+<td class="n ">1.63</td>
+<td class="n ">47.01</td>
+<td class="n ">9.67</td>
+<td class="n ">27.21</td>
+<td class="n ">2.89</td>
+<td class="n ">31.18</td>
+<td class="n ">4.97</td>
+<td class="n ">28.99</td>
+<td class="n ">14.69</td>
+<td class="n ">6.51</td>
+<td class="n ">6.92</td>
+<td class="n ">3.79</td>
+<td class="n ">2.43</td>
+</tr>
+<tr>
+<td class="l"><b>OccFormer†</b></td><td class="in">G</td>
+<td class="n ">40.27</td>
+<td class="n ">13.81</td>
+<td class="n ">22.58</td>
+<td class="n ">0.66</td>
+<td class="n ">0.26</td>
+<td class="n ">9.89</td>
+<td class="n ">3.82</td>
+<td class="n ">2.77</td>
+<td class="n ">54.30</td>
+<td class="n ">13.44</td>
+<td class="n ">31.53</td>
+<td class="n ">3.55</td>
+<td class="n ">36.42</td>
+<td class="n ">4.80</td>
+<td class="n ">31.00</td>
+<td class="n ">19.51</td>
+<td class="n ">7.77</td>
+<td class="n ">8.51</td>
+<td class="n ">6.95</td>
+<td class="n ">4.60</td>
+</tr>
+<tr>
+<td class="l"><b>Symphonies</b></td><td class="in">G+P</td>
+<td class="n ">44.12</td>
+<td class="n ">18.58</td>
+<td class="n ">30.02</td>
+<td class="n ">1.85</td>
+<td class="n ">5.90</td>
+<td class="n r2">25.07</td>
+<td class="n r3">12.06</td>
+<td class="n r3">8.20</td>
+<td class="n ">54.94</td>
+<td class="n ">13.83</td>
+<td class="n ">32.76</td>
+<td class="n r3">6.93</td>
+<td class="n ">35.11</td>
+<td class="n ">8.58</td>
+<td class="n ">38.33</td>
+<td class="n ">11.52</td>
+<td class="n ">14.01</td>
+<td class="n ">9.57</td>
+<td class="n r2">14.44</td>
+<td class="n r2">11.28</td>
+</tr>
+<tr>
+<td class="l"><b>CGFormer</b></td><td class="in">G+D</td>
+<td class="n ">48.07</td>
+<td class="n ">20.05</td>
+<td class="n ">29.85</td>
+<td class="n ">3.42</td>
+<td class="n ">3.96</td>
+<td class="n ">17.59</td>
+<td class="n ">6.79</td>
+<td class="n ">6.63</td>
+<td class="n r2">63.85</td>
+<td class="n ">17.15</td>
+<td class="n r2">40.72</td>
+<td class="n ">5.53</td>
+<td class="n ">42.73</td>
+<td class="n ">8.22</td>
+<td class="n ">38.80</td>
+<td class="n ">24.94</td>
+<td class="n ">16.24</td>
+<td class="n ">17.45</td>
+<td class="n ">10.18</td>
+<td class="n ">6.77</td>
+</tr>
+<tr>
+<td class="l"><b>VLScene†</b></td><td class="in">G+P</td>
+<td class="n ">46.08</td>
+<td class="n ">19.10</td>
+<td class="n ">29.00</td>
+<td class="n r3">4.70</td>
+<td class="n r3">7.70</td>
+<td class="n ">18.30</td>
+<td class="n ">7.60</td>
+<td class="n ">7.40</td>
+<td class="n ">60.10</td>
+<td class="n ">17.40</td>
+<td class="n ">39.00</td>
+<td class="n ">6.00</td>
+<td class="n ">42.10</td>
+<td class="n ">9.60</td>
+<td class="n ">36.50</td>
+<td class="n ">24.80</td>
+<td class="n r2">17.00</td>
+<td class="n ">18.80</td>
+<td class="n ">10.50</td>
+<td class="n ">6.50</td>
+</tr>
+<tr>
+<td class="l"><b>ScanSSC</b></td><td class="in">G+St</td>
+<td class="n ">48.29</td>
+<td class="n ">20.14</td>
+<td class="n ">29.91</td>
+<td class="n ">3.78</td>
+<td class="n ">4.28</td>
+<td class="n ">14.34</td>
+<td class="n ">9.08</td>
+<td class="n ">6.65</td>
+<td class="n ">62.21</td>
+<td class="n r3">18.16</td>
+<td class="n r3">40.19</td>
+<td class="n ">5.16</td>
+<td class="n ">42.68</td>
+<td class="n ">8.83</td>
+<td class="n ">38.84</td>
+<td class="n r1">25.50</td>
+<td class="n ">16.60</td>
+<td class="n ">19.14</td>
+<td class="n ">10.30</td>
+<td class="n ">6.89</td>
+</tr>
+<tr>
+<td class="l"><b>DISC</b></td><td class="in">G+P</td>
+<td class="n ">47.35</td>
+<td class="n ">20.55</td>
+<td class="n ">29.41</td>
+<td class="n ">4.64</td>
+<td class="n r2">8.27</td>
+<td class="n ">19.24</td>
+<td class="n ">8.51</td>
+<td class="n ">6.74</td>
+<td class="n ">61.88</td>
+<td class="n ">17.56</td>
+<td class="n ">40.09</td>
+<td class="n ">5.27</td>
+<td class="n ">42.53</td>
+<td class="n ">9.24</td>
+<td class="n ">38.76</td>
+<td class="n ">23.05</td>
+<td class="n r3">16.73</td>
+<td class="n r2">19.51</td>
+<td class="n ">10.32</td>
+<td class="n ">8.21</td>
+</tr>
+<tr>
+<td class="l"><b>Ocean</b></td><td class="in">G+D+P</td>
+<td class="n ">48.19</td>
+<td class="n ">20.28</td>
+<td class="n ">29.30</td>
+<td class="n ">3.70</td>
+<td class="n ">4.60</td>
+<td class="n ">15.10</td>
+<td class="n ">7.70</td>
+<td class="n ">6.80</td>
+<td class="n r3">63.70</td>
+<td class="n ">17.00</td>
+<td class="n r1">40.90</td>
+<td class="n ">5.00</td>
+<td class="n r3">43.70</td>
+<td class="n ">8.90</td>
+<td class="n r3">39.20</td>
+<td class="n ">24.70</td>
+<td class="n ">16.70</td>
+<td class="n r3">19.20</td>
+<td class="n ">10.80</td>
+<td class="n ">8.30</td>
+</tr>
+<tr>
+<td class="l"><b>Found.SSC-L</b></td><td class="in">G+D+St+P</td>
+<td class="n r2">48.61</td>
+<td class="n r1">21.78</td>
+<td class="n r2">30.50</td>
+<td class="n r2">4.90</td>
+<td class="n r1">8.40</td>
+<td class="n r3">24.90</td>
+<td class="n r1">13.00</td>
+<td class="n ">7.20</td>
+<td class="n ">63.60</td>
+<td class="n ">17.80</td>
+<td class="n ">39.80</td>
+<td class="n ">5.70</td>
+<td class="n ">43.60</td>
+<td class="n r1">10.50</td>
+<td class="n ">39.10</td>
+<td class="n ">24.80</td>
+<td class="n ">16.20</td>
+<td class="n r1">20.30</td>
+<td class="n ">11.50</td>
+<td class="n r3">10.20</td>
+</tr>
+<tr>
+<td class="l"><b>HD²-SSC</b></td><td class="in">G+T</td>
+<td class="n r3">48.58</td>
+<td class="n ">20.62</td>
+<td class="n r1">33.00</td>
+<td class="n ">0.00</td>
+<td class="n ">2.98</td>
+<td class="n r1">26.90</td>
+<td class="n r2">12.38</td>
+<td class="n ">4.75</td>
+<td class="n ">60.17</td>
+<td class="n ">17.58</td>
+<td class="n ">37.55</td>
+<td class="n r1">8.70</td>
+<td class="n ">40.72</td>
+<td class="n ">9.51</td>
+<td class="n r1">41.69</td>
+<td class="n ">14.69</td>
+<td class="n r1">18.70</td>
+<td class="n ">12.35</td>
+<td class="n r1">16.65</td>
+<td class="n r1">12.75</td>
+</tr>
+<tr>
+<td class="l"><b>EGS</b></td><td class="in">G+F</td>
+<td class="n r2">48.61</td>
+<td class="n ">19.74</td>
+<td class="n r3">30.40</td>
+<td class="n ">1.97</td>
+<td class="n ">3.59</td>
+<td class="n ">12.59</td>
+<td class="n ">9.48</td>
+<td class="n r1">14.29</td>
+<td class="n ">63.40</td>
+<td class="n r1">34.34</td>
+<td class="n ">37.62</td>
+<td class="n ">5.08</td>
+<td class="n ">34.43</td>
+<td class="n r3">9.79</td>
+<td class="n ">32.10</td>
+<td class="n ">20.35</td>
+<td class="n r2">17.00</td>
+<td class="n ">9.73</td>
+<td class="n ">11.83</td>
+<td class="n ">7.32</td>
+</tr>
+<tr class="group"><td colspan="22">Satellite–Ground methods</td></tr>
+<tr>
+<td class="l"><b>SGFormer</b></td><td class="in">G+S+D</td>
+<td class="n ">46.35</td>
+<td class="n ">18.30</td>
+<td class="n ">27.80</td>
+<td class="n ">0.91</td>
+<td class="n ">2.55</td>
+<td class="n ">10.73</td>
+<td class="n ">5.67</td>
+<td class="n ">4.28</td>
+<td class="n ">61.04</td>
+<td class="n ">13.21</td>
+<td class="n ">37.00</td>
+<td class="n ">5.07</td>
+<td class="n ">43.05</td>
+<td class="n ">7.46</td>
+<td class="n ">38.98</td>
+<td class="n ">24.87</td>
+<td class="n ">15.75</td>
+<td class="n ">16.90</td>
+<td class="n ">8.85</td>
+<td class="n ">5.33</td>
+</tr>
+<tr>
+<td class="l"><b>GeoScene</b></td><td class="in">G+S+D+O</td>
+<td class="n r1">49.46</td>
+<td class="n r2">21.59</td>
+<td class="n ">29.70</td>
+<td class="n r1">5.10</td>
+<td class="n ">3.60</td>
+<td class="n ">22.40</td>
+<td class="n ">8.80</td>
+<td class="n r2">8.30</td>
+<td class="n r1">64.90</td>
+<td class="n ">17.50</td>
+<td class="n ">39.90</td>
+<td class="n r2">7.20</td>
+<td class="n r1">47.90</td>
+<td class="n r2">10.00</td>
+<td class="n r2">41.50</td>
+<td class="n r3">25.30</td>
+<td class="n ">16.70</td>
+<td class="n ">18.40</td>
+<td class="n r3">13.50</td>
+<td class="n ">7.90</td>
+</tr>
+<tr class="ours">
+<td class="l"><b>SARA (Ours)</b></td><td class="in">G+S+D</td>
+<td class="n ">47.28</td>
+<td class="n r3">20.76</td>
+<td class="n ">28.57</td>
+<td class="n ">2.33</td>
+<td class="n ">5.24</td>
+<td class="n ">22.53</td>
+<td class="n ">11.20</td>
+<td class="n ">6.42</td>
+<td class="n ">62.02</td>
+<td class="n r2">19.19</td>
+<td class="n ">38.74</td>
+<td class="n ">4.83</td>
+<td class="n r2">44.50</td>
+<td class="n ">9.62</td>
+<td class="n ">38.35</td>
+<td class="n r2">25.38</td>
+<td class="n ">15.05</td>
+<td class="n ">18.56</td>
+<td class="n ">12.43</td>
+<td class="n ">8.75</td>
+</tr>
+</tbody></table></div>
+</details>
+        <figcaption>SARA attains <b>47.28</b> SC IoU and <b>20.76</b> mIoU — third-best mIoU, behind Found.SSC-L
+        (G+D+St+P) and GeoScene (G+S+D+O). † marks source-reported mIoU that differs from the mean of
+        the listed class IoUs.</figcaption>
+      </figure>
+    </div>
+
+    <div class="res-pane" id="pane-abl" role="tabpanel" hidden>
+      <div class="two-col">
+        <figure class="paper-result">
+          <div class="fig-head"><b>Table 3</b><span>Component ablation — paired KITTI-360 test set.</span></div>
+          <div class="table-wrap"><table class="res slim">
+            <thead><tr><th class="l">Variant</th><th>DINO</th><th>SR-IRLS</th><th>Gate</th><th>IoU ↑</th><th>mIoU ↑</th></tr></thead>
+            <tbody>
+              <tr><td class="l">SGFormer</td><td>×</td><td>×</td><td>×</td><td class="n">46.35</td><td class="n">18.30</td></tr>
+              <tr><td class="l">DINO only</td><td>✓</td><td>×</td><td>×</td><td class="n">46.55</td><td class="n">19.28</td></tr>
+              <tr><td class="l">SR-IRLS only</td><td>×</td><td>✓</td><td>×</td><td class="n">46.98</td><td class="n">19.58</td></tr>
+              <tr><td class="l">Gate only</td><td>×</td><td>×</td><td>✓</td><td class="n">46.60</td><td class="n">18.52</td></tr>
+              <tr class="ours"><td class="l">Full SARA</td><td>✓</td><td>✓</td><td>✓</td><td class="n">47.28</td><td class="n">20.76</td></tr>
+            </tbody>
+          </table></div>
+          <figcaption>Independently trained variants under one protocol. SR-IRLS is the single strongest component
+          (19.58 mIoU); the three parts are complementary: the full model adds <b>+1.18</b> over SR-IRLS-only,
+          <b>+1.48</b> over DINO-only and <b>+2.24</b> over gate-only.</figcaption>
+        </figure>
+        <figure class="paper-result">
+          <div class="fig-head"><b>Table 4</b><span>Solver ablation — inference-time, one trained checkpoint, all 2,165 test frames.</span></div>
+          <div class="table-wrap"><table class="res slim">
+            <thead><tr><th class="l" rowspan="2">Variant</th><th colspan="2">Objective</th><th colspan="2">Optimization</th><th rowspan="2">IoU ↑</th><th rowspan="2">mIoU ↑</th></tr>
+            <tr><th>Sem.</th><th>Huber</th><th>Search</th><th>Refine</th></tr></thead>
+            <tbody>
+              <tr><td class="l">Squared residuals</td><td>✓</td><td>×</td><td>✓</td><td>✓</td><td class="n">46.56</td><td class="n">20.04</td></tr>
+              <tr><td class="l">Feature-only</td><td>×</td><td>✓</td><td>✓</td><td>✓</td><td class="n">46.75</td><td class="n">20.17</td></tr>
+              <tr><td class="l">Coarse-only</td><td>✓</td><td>✓</td><td>✓</td><td>×</td><td class="n">46.82</td><td class="n">20.20</td></tr>
+              <tr><td class="l">No coarse search</td><td>✓</td><td>✓</td><td>×</td><td>✓</td><td class="n">46.93</td><td class="n">20.44</td></tr>
+              <tr class="ours"><td class="l">Full SR-IRLS</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td class="n">47.27</td><td class="n">20.77</td></tr>
+            </tbody>
+          </table></div>
+          <figcaption>Swapping solver parts inside one fixed trained network (registration-quality multiplier fixed
+          to one). Dropping the Huber penalty or the semantic
+          residuals costs <b>−0.73</b> / <b>−0.60</b> mIoU; disabling refinement or the coarse search costs
+          <b>−0.57</b> / <b>−0.33</b>.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="res-pane" id="pane-rob" role="tabpanel" hidden>
+      <div class="two-col wide-left">
+        <figure class="paper-result">
+          <div class="fig-head"><b>Table 5</b><span>Joint localization perturbations — translation r, yaw a; all 2,165 SSCBench-KITTI-360 test frames.</span></div>
+          <div class="table-wrap"><table class="res slim">
+            <thead><tr><th class="l" rowspan="2">r (m)</th><th class="l" rowspan="2">a (°)</th>
+              <th colspan="2">SGFormer</th><th colspan="2">Ours, w/o alignment</th><th colspan="2">Ours, full</th></tr>
+            <tr><th>IoU</th><th>mIoU</th><th>IoU</th><th>mIoU</th><th>IoU</th><th>mIoU</th></tr></thead>
+            <tbody>
+              <tr><td class="l">0.00</td><td class="l">0</td><td class="n">46.32</td><td class="n">18.29</td><td class="n">46.61</td><td class="n">20.15</td><td class="n b">47.27</td><td class="n b">20.77</td></tr>
+              <tr><td class="l">1.00</td><td class="l">3</td><td class="n">44.20</td><td class="n">17.80</td><td class="n">45.97</td><td class="n">19.71</td><td class="n b">47.29</td><td class="n b">20.75</td></tr>
+              <tr><td class="l">2.00</td><td class="l">6</td><td class="n">43.80</td><td class="n">17.20</td><td class="n">44.94</td><td class="n">18.68</td><td class="n b">47.23</td><td class="n b">20.72</td></tr>
+              <tr><td class="l">4.00</td><td class="l">10</td><td class="n">43.20</td><td class="n">16.40</td><td class="n">43.93</td><td class="n">17.90</td><td class="n b">46.72</td><td class="n b">20.27</td></tr>
+              <tr class="ours"><td class="l" colspan="2">Average</td><td class="n">44.38</td><td class="n">17.42</td><td class="n">45.36</td><td class="n">19.11</td><td class="n">47.13</td><td class="n">20.63</td></tr>
+            </tbody>
+          </table></div>
+          <figcaption>Under the largest perturbation (<b>4 m, 10°</b>) mIoU drops by <b>2.25</b> points without
+          alignment but only <b>0.50</b> with SR-IRLS, which still reaches <b>20.27</b>.</figcaption>
+        </figure>
+        <figure class="paper-result">
+          <div class="fig-head"><b>Table 6</b><span>OpenStreetMap as an extra input.</span></div>
+          <div class="table-wrap"><table class="res slim">
+            <thead><tr><th class="l">Method</th><th>IoU ↑</th><th>mIoU ↑</th></tr></thead>
+            <tbody>
+              <tr><td class="l">SGFormer</td><td class="n">46.35</td><td class="n">18.30</td></tr>
+              <tr><td class="l">Found.SSC-L</td><td class="n">48.61</td><td class="n b">21.78</td></tr>
+              <tr><td class="l">GeoScene</td><td class="n u">49.46</td><td class="n">21.59</td></tr>
+              <tr><td class="l">SARA (main result)</td><td class="n">47.28</td><td class="n">20.76</td></tr>
+              <tr class="ours"><td class="l">SARA + OSM</td><td class="n b">49.78</td><td class="n u">21.73</td></tr>
+            </tbody>
+          </table></div>
+          <figcaption>Adding georeferenced OSM lifts SARA to <b>49.78</b> IoU (<b>+2.50</b>) and <b>21.73</b> mIoU
+          (<b>+0.97</b>) — the highest IoU among the compared methods, 0.32 above GeoScene; its mIoU is 0.05 below
+          Found.SSC-L.</figcaption>
+        </figure>
+      </div>
+      <figure class="paper-result">
+        <div class="fig-head"><b>Chart 3</b><span>SARA vs. SGFormer — IoU gain per layout class (SemanticKITTI val).</span></div>
+        <div id="gain-chart"></div>
+        <figcaption>SARA improves on SGFormer's published IoU for all seven layout classes, most on
+        <b>parking (+8.49)</b> and <b>road (+2.77)</b>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================= QUALITATIVE ================= -->
+  <section id="qualitative">
+    <h2>Qualitative results</h2>
+    <div class="fig">
+      <img src="assets/fig4_qualitative.webp" alt="Qualitative comparison">
+      <p class="cap"><b>3D semantic scene completion comparison.</b> Each row shows paired ground and satellite
+      images, voxel predictions from SGFormer, CGFormer, and SARA (Ours), and the ground truth. SARA better
+      preserves road connectivity at intersections and recovers side roads that are only partly visible from
+      the ground camera.</p>
+    </div>
+    <div class="fig">
+      <img src="assets/fig5_alignment.webp" alt="Alignment under yaw perturbation" style="max-width:760px;margin:0 auto">
+      <p class="cap"><b>Satellite–ground alignment under yaw perturbation.</b> From left to right: ground-truth
+      BEV, input with a +10° yaw perturbation, coarse search, and SR-IRLS refinement. SR-IRLS corrects the
+      +10° perturbation to +4.27° through coarse search and to −0.25° after refinement.</p>
+    </div>
+    <div class="fig">
+      <img src="assets/fig1_teaser.webp" alt="Spatial misalignment vs rigid alignment" style="max-width:820px;margin:0 auto">
+      <p class="cap"><b>Spatial misalignment vs. rigid alignment.</b> (a) Misaligned satellite evidence attaches
+      to incorrect ground locations. (b) SARA estimates a shared planar rigid pose; the highlighted L-shaped
+      building shows the improved correspondence between its satellite footprint and ground geometry.</p>
+    </div>
+  </section>
+
+  <!-- ================= BIBTEX ================= -->
+  <section id="bibtex">
+    <h2>BibTeX</h2>
+    <div class="bib">
+      <button id="copybib" onclick="copyBib()">Copy</button>
+<pre id="bibtext">@misc{sara-project,
+  title = {SARA: Semantic-Aware Rigid Alignment for
+           Satellite-Assisted Scene Completion},
+  url   = {https://sundongwei.github.io/sara_project/}
+}</pre>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-row">
+      <span>SARA Project</span>
+      <span>Interactive assets rendered from the trained model — no simulation.</span>
+    </div>
+    <div class="template-credit">Page template inspired by common academic project pages.</div>
+  </footer>
+
+</div>
+
+<script src="assets/three.min.js"></script>
+<script src="assets/OrbitControls.js"></script>
+<script>
+/* ================================================================
+   3D voxel viewer — single frame → completed scene
+   ================================================================ */
+const CLASS_NAMES = ['car','bicycle','motorcycle','truck','other-vehicle','person',
+  'bicyclist','motorcyclist','road','parking','sidewalk','other-ground','building',
+  'fence','vegetation','trunk','terrain','pole','traffic-sign'];
+const METHODS = ['gt','ours','sgformer','symphonies','monoscene','occformer'];
+const METHOD_LABEL = {gt:'Ground truth',ours:'SARA (Ours)',sgformer:'SGFormer',
+  symphonies:'Symphonies',monoscene:'MonoScene',occformer:'OccFormer'};
+const FRAME_FILES = ['000050','000575','000925','001275','001800','002325','002675','003900'];
+
+let PAL = null;                 // palette[20] as hex strings
+let MANIFEST = null;            // manifest.json content (loaded once)
+let frameData = {};             // frame -> {scenes:[{n,xyz,lab}], stats}
+let curFrame = '000050', curMethod = 'ours';
+let hiddenClasses = new Set();  // class ids 1..19
+let sceneCache = {};            // frame -> Float32 positions + labels per scene (metric)
+let renderer, threeScene, camera, controls, mesh = null;
+let reveal = {t0:0, total:0, active:false};
+
+fetch('assets/vox/manifest.json').then(r=>r.json()).then(init).catch(showLoadError);
+
+/* Browsers do not let a page opened from disk (file://) read neighbouring files, so the
+   viewer cannot load its data when index.html is double-clicked — say how to start it. */
+function showLoadError(){
+  const fromDisk = location.protocol === 'file:';
+  if (fromDisk){
+    const note = document.createElement('div');
+    note.className = 'file-note';
+    note.innerHTML = '<b>Opened directly from disk.</b> The interactive 3D viewer needs a local web server to load '
+      + 'its data. Start it with <code>start_windows.bat</code> (Windows) or <code>sh start_mac_linux.sh</code> '
+      + '(macOS / Linux) in this folder, then reload. Everything else on the page works as is.';
+    document.querySelector('.container').prepend(note);
+  }
+  showLoad(true, fromDisk ? 'needs a local web server — see the note at the top of the page' : 'failed to load scene data');
+}
+
+function init(m){
+  MANIFEST = m;
+  PAL = m.palette.map(c => 'rgb(' + c.map(v=>Math.round(v*255)).join(',') + ')');
+  buildFrameChips(); buildLegend(); buildScoreTable();
+  initThree();
+  loadFrame(curFrame, true);
+}
+
+/* ---------- three.js setup ---------- */
+function initThree(){
+  const canvas = document.getElementById('v-canvas');
+  try{ renderer = new THREE.WebGLRenderer({canvas, antialias:true}); }
+  catch(e){ document.getElementById('v-load').style.display='flex';
+            document.getElementById('v-load-text').textContent='WebGL unavailable in this browser'; return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setClearColor(0x0f1420);
+  threeScene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 600);
+  camera.position.set(-7.2, 28.5, -37.5);
+  controls = new THREE.OrbitControls(camera, canvas);
+  controls.target.set(25.6, 1.2, 0);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 8; controls.maxDistance = 200;
+  controls.maxPolarAngle = Math.PI * 0.52;
+  controls.addEventListener('start', ()=>{ heroLastAct = performance.now(); });
+  controls.addEventListener('change', ()=>{ heroLastAct = performance.now(); });
+  controls.addEventListener('end', ()=>{ heroLastAct = performance.now(); });
+  controls.update();
+  threeScene.add(new THREE.HemisphereLight(0xcfe0f2, 0x1a2230, 0.85));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.75); dir.position.set(-40, 80, -60); threeScene.add(dir);
+  const dir2 = new THREE.DirectionalLight(0x9db8d8, 0.3); dir2.position.set(60, 30, 60); threeScene.add(dir2);
+  const resize = () => {
+    const w = canvas.clientWidth || canvas.parentElement.clientWidth, h = 600;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    heroNeeds = true;
+  };
+  window.addEventListener('resize', resize); resize();
+  (function loop(){ requestAnimationFrame(loop);
+    const now = performance.now();
+    if (now - heroVisT > 400){
+      heroVisT = now;
+      const r = canvas.getBoundingClientRect();
+      heroVisible = r.bottom > -60 && r.top < innerHeight + 60;
+    }
+    controls.update();
+    /* advance the build-up even while hidden, so it is ready when first seen */
+    if (reveal.active){
+      const frac = Math.min(1, (now - reveal.t0) / reveal.total);
+      if (mesh) mesh.count = Math.max(1, Math.floor(reveal.n * frac));
+      if (frac >= 1) reveal.active = false;
+      heroNeeds = true;
+    }
+    if (heroVisible && !document.hidden && (heroNeeds || now - heroLastAct < 450)){
+      renderer.render(threeScene, camera);
+      heroNeeds = false;
+    }
+  })();
+}
+let heroVisible = true, heroNeeds = true, heroLastAct = 0, heroVisT = 0;
+
+/* ---------- data loading ---------- */
+async function loadFrame(frame, keepCamera){
+  showLoad(true, 'loading voxel scene…');
+  if (!frameData[frame]){
+    try{
+      const buf = new Uint8Array(await (await fetch('assets/vox/frame_' + frame + '.bin.gz')).arrayBuffer());
+      const ab = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const dv = new DataView(ab); let off = 0;
+      const nS = dv.getUint32(off, true); off += 4;
+      const scenes = [];
+      for (let s = 0; s < nS; s++){
+        const n = dv.getUint32(off, true); off += 4;
+        const xyz = new Uint8Array(ab, off, n * 3); off += n * 3;
+        const lab = new Uint8Array(ab, off, n); off += n;
+        scenes.push({n, xyz, lab});
+      }
+      frameData[frame] = scenes;
+    }catch(e){ showLoad(true, location.protocol === 'file:' ? 'needs a local web server — see the note at the top of the page' : 'failed to load scene data'); return; }
+  }
+  showLoad(false);
+  renderMethod();
+  updateImages(frame); updateScores(frame); updateMethodTag();
+  if (!keepCamera){ camera.position.set(-7.2, 28.5, -37.5); controls.target.set(25.6, 1.2, 0); controls.update(); }
+  replayBuild();
+}
+
+function sceneToBuffer(sc){
+  const {n, xyz, lab} = sc;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++){
+    pos[i*3]   = (xyz[i*3]   + 0.5) * 0.2;          // x: forward 0..51.2
+    pos[i*3+1] = (xyz[i*3+2] + 0.5) * 0.2 - 2.0;    // y: up -2..4.4
+    pos[i*3+2] = (xyz[i*3+1] + 0.5) * 0.2 - 25.6;   // z: lateral -25.6..25.6
+  }
+  return {n, pos, lab};
+}
+
+/* ---------- scene build ---------- */
+function renderMethod(){
+  if (!renderer) return;
+  if (mesh){ threeScene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh = null; }
+  const scenes = frameData[curFrame];
+  const sc = scenes[METHODS.indexOf(curMethod)];
+  const {n, pos, lab} = sceneToBuffer(sc);
+  // filter hidden classes
+  let idx = [];
+  for (let i = 0; i < n; i++) if (!hiddenClasses.has(lab[i])) idx.push(i);
+  const m = idx.length || 1;
+  const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  const mat = new THREE.MeshLambertMaterial();
+  mesh = new THREE.InstancedMesh(geo, mat, m);
+  const mat4 = new THREE.Matrix4(), col = new THREE.Color();
+  for (let k = 0; k < idx.length; k++){
+    const i = idx[k];
+    mat4.setPosition(pos[i*3], pos[i*3+1], pos[i*3+2]);
+    mesh.setMatrixAt(k, mat4);
+    col.set(PAL[lab[i]]);
+    mesh.setColorAt(k, col);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  threeScene.add(mesh);
+  reveal = {t0: performance.now(), total: 1600, n: m, active: true};
+  mesh.count = 1;
+  heroNeeds = true;
+  heroLastAct = performance.now();
+}
+
+function replayBuild(){ if (mesh){ reveal = {t0: performance.now(), total: 1600, n: mesh.instanceMatrix.count, active: true}; mesh.count = 1; heroNeeds = true; heroLastAct = performance.now(); } }
+
+/* ---------- UI ---------- */
+function buildFrameChips(){
+  const box = document.getElementById('frame-chips');
+  FRAME_FILES.forEach(f => {
+    const b = document.createElement('button');
+    b.textContent = '08/' + f;
+    b.className = f === curFrame ? 'on' : '';
+    b.onclick = () => { curFrame = f;
+      [...box.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
+      loadFrame(f, false); };
+    box.appendChild(b);
+  });
+}
+function buildLegend(){
+  const box = document.getElementById('v-legend');
+  CLASS_NAMES.forEach((name, i) => {
+    const s = document.createElement('span');
+    s.innerHTML = '<i style="background:' + PAL[i+1] + '"></i>' + name;
+    s.onclick = () => {
+      const id = i + 1;
+      if (hiddenClasses.has(id)) hiddenClasses.delete(id); else hiddenClasses.add(id);
+      s.classList.toggle('off');
+      renderMethod();
+    };
+    box.appendChild(s);
+  });
+}
+function buildScoreTable(){
+  const t = document.getElementById('score-table');
+  t.innerHTML = '<tbody>' + METHODS.map(m => m === 'gt'
+    ? '<tr class="gt" data-m="gt"><td>Ground truth</td><td>reference</td></tr>'
+    : '<tr data-m="' + m + '"><td>' + METHOD_LABEL[m] + '</td><td>—</td></tr>').join('') + '</tbody>';
+  [...t.querySelectorAll('tr')].forEach(r => r.onclick = () => setMethod(r.dataset.m));
+  updateScores(curFrame);
+}
+function updateScores(frame){
+  if (!MANIFEST) return;
+  const t = document.getElementById('score-table');
+  const st = MANIFEST.frames[frame];
+  METHODS.forEach(mm => {
+    const row = t.querySelector('tr[data-m="' + mm + '"]');
+    if (!row) return;
+    if (mm === 'gt'){ row.lastChild.textContent = 'reference'; }
+    else{
+      const s = st[mm];
+      row.lastChild.textContent = s.miou.toFixed(2) + ' / ' + s.sc_iou.toFixed(2);
+    }
+    row.classList.toggle('on', mm === curMethod);
+  });
+}
+function updateImages(frame){
+  document.getElementById('in-ground').src = 'assets/vox/ground_' + frame + '.webp';
+  document.getElementById('in-sat').src = 'assets/vox/sat_' + frame + '.webp';
+}
+function updateMethodTag(){
+  document.getElementById('v-method-tag').textContent =
+    METHOD_LABEL[curMethod] + ' · ' + hiddenClasses.size + ' classes hidden';
+}
+function setMethod(m){
+  curMethod = m;
+  renderMethod(); updateScores(curFrame); updateMethodTag(); replayBuild();
+}
+document.getElementById('replay-btn').onclick = replayBuild;
+function showLoad(on, txt){
+  const el = document.getElementById('v-load');
+  el.style.display = on ? 'flex' : 'none';
+  if (txt) document.getElementById('v-load-text').textContent = txt;
+}
+
+/* ================================================================
+   Registration player — scrubber-driven continuous pose animation
+   (content transform measured from the real init/final frames)
+   ================================================================ */
+const REG_FINAL = {rot:5.74, tx:-46.5, ty:21.8};   // measured, 512-px space
+/* Logged solver trace for this frame (assets/regseq/stages.json): init → coarse → it0 … it9.
+   Columns: dtx (m), dty (m), dyaw (deg), robust objective E. */
+const REG_TRACE = [
+  [ 0.000,  0.000, 0.00, 0.013511], [-2.000, 2.000, 5.73, 0.013360],
+  [-2.007, 2.015, 5.73, 0.013359], [-2.015, 2.027, 5.75, 0.013358],
+  [-2.023, 2.044, 5.75, 0.013357], [-2.033, 2.067, 5.74, 0.013356],
+  [-2.045, 2.092, 5.74, 0.013354], [-2.059, 2.114, 5.73, 0.013353],
+  [-2.071, 2.138, 5.72, 0.013352], [-2.082, 2.158, 5.72, 0.013351],
+  [-2.098, 2.179, 5.72, 0.013349], [-2.108, 2.189, 5.74, 0.013348]];
+const REG_AMP = 8;                                  // peak swing = 4x the true delta
+let regP = 0, regPlaying = false, regRAF = null, regT0 = 0, regPlayed = false;
+
+function regG(p){ return p * (1 + (REG_AMP - 1) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, p))), 0.8)); }
+function regApply(p){
+  const g = regG(p);
+  const rot = REG_FINAL.rot * g, tx = REG_FINAL.tx * g, ty = REG_FINAL.ty * g;
+  const r = rot * Math.PI / 180;
+  const Tx = Math.cos(r) * tx - Math.sin(r) * ty, Ty = Math.sin(r) * tx + Math.cos(r) * ty;
+  document.getElementById('reg-move').style.transform =
+    'translate(' + Tx.toFixed(1) + 'px, ' + Ty.toFixed(1) + 'px) rotate(' + rot.toFixed(2) + 'deg)';
+  /* readout: the logged solver stage nearest the current position */
+  const k = p >= 1 ? REG_TRACE.length - 1 : Math.min(REG_TRACE.length - 2, Math.round(p * (REG_TRACE.length - 1)));
+  const [dx, dy, dyaw, E] = REG_TRACE[k];
+  document.getElementById('reg-pose').textContent =
+    'Δξ = (' + dx.toFixed(2) + ' m, ' + dy.toFixed(2) + ' m, ' + dyaw.toFixed(2) + '°)';
+  document.getElementById('reg-energy').textContent = 'E = ' + E.toFixed(6);
+  document.getElementById('reg-slider').value = Math.round(p * 1000);
+  const tag = k === 0 ? 'initial pose' : (k === REG_TRACE.length - 1 ? 'aligned — on the cyan target' : 'SR-IRLS correcting…');
+  document.getElementById('reg-tag').textContent = tag;
+  document.getElementById('reg-cap').textContent =
+    k === 0 ? 'Supplied pose. The tile is pre-registered from GPS + heading, but that prior leaves a ≈3 m / 5.7° residual offset — note the gap to the cyan outline.'
+    : k === REG_TRACE.length - 1 ? 'Final pose after coarse search and 10 IRLS iterations. Total true correction (−2.11 m, +2.19 m, +5.74°); the robust objective decreased monotonically (E: 0.013511 → 0.013348).'
+    : 'SR-IRLS in flight: coarse candidate locked, blockwise Huber reweighting refining translation + yaw. On-screen motion overshoots to ×4 — the readout follows the logged solver trace.';
+}
+function regStep(ts){
+  if (!regPlaying) return;
+  const t = Math.min(1, (ts - regT0) / 2600);
+  regP = t;
+  regApply(t);
+  if (t >= 1){ regPlaying = false; document.getElementById('reg-playbtn').textContent = '↺ Replay'; return; }
+  regRAF = requestAnimationFrame(regStep);
+}
+function regPlay(){
+  if (regRAF) cancelAnimationFrame(regRAF);
+  regPlaying = true;
+  document.getElementById('reg-playbtn').textContent = '❚❚ Pause';
+  if (regP >= 1) regP = 0;
+  regApply(regP);
+  regT0 = performance.now() - regP * 2600;
+  regRAF = requestAnimationFrame(regStep);
+}
+function regStop(){
+  regPlaying = false;
+  if (regRAF) cancelAnimationFrame(regRAF);
+  document.getElementById('reg-playbtn').textContent = regP >= 1 ? '↺ Replay' : '▶ Play';
+}
+function regToggle(){
+  if (regPlaying) regStop();
+  else { if (regP >= 1) regP = 0; regPlay(); }
+}
+document.getElementById('reg-slider').addEventListener('input', e => {
+  regStop();
+  regP = e.target.value / 1000;
+  regApply(regP);
+});
+document.getElementById('reg-playbtn').onclick = regToggle;
+regApply(0);
+const regAuto = () => {
+  if (regPlayed) return;
+  const r = document.getElementById('register').getBoundingClientRect();
+  if (r.top < innerHeight * 0.75 && r.bottom > 0){ regPlayed = true; regPlay(); }
+};
+window.addEventListener('scroll', regAuto, {passive: true});
+setInterval(regAuto, 900);
+
+
+/* ================================================================
+   Gain chart + bibtex
+   ================================================================ */
+const GAINS = [['parking ★',8.49],['road ★',2.77],['vegetation ★',0.52],['sidewalk ★',0.51],
+               ['other-ground ★',0.32],['building ★',0.26],['terrain ★',0.25]];
+const chartBox = document.getElementById('gain-chart');
+const maxG = Math.max(...GAINS.map(g=>g[1]));
+GAINS.forEach(([lbl,v])=>{
+  const row = document.createElement('div'); row.className='bar-row';
+  row.innerHTML = '<div class="lbl">'+lbl+'</div><div class="bar-track"><div class="bar-fill" style="width:'+(v/maxG*100)+'%"></div></div><div class="val">+'+v.toFixed(2)+'</div>';
+  chartBox.appendChild(row);
+});
+function copyBib(){
+  const text = document.getElementById('bibtext').innerText, b = document.getElementById('copybib');
+  const done = () => { b.textContent = 'Copied!'; setTimeout(()=>b.textContent = 'Copy', 1500); };
+  const fallback = () => {              // clipboard permission refused or unavailable: select + execCommand
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try{ ok = document.execCommand('copy'); }catch(e){}
+    if (ok){ ta.remove(); done(); } else b.textContent = 'Text selected — press Ctrl+C';
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+  else fallback();
+}
+
+
+/* ---------- results tabs ---------- */
+(function(){
+  const tabs = document.querySelectorAll('#results .seg-b');
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+    document.querySelectorAll('#results .res-pane').forEach(p => { p.hidden = p.id !== t.dataset.t; });
+  }));
+})();
+/* pause the demo video when it leaves the viewport (GPU courtesy) */
+(function(){
+  const v = document.querySelector('#video video');
+  if (!v || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) v.play().catch(()=>{}); else v.pause(); }),
+    {threshold: .15}).observe(v);
+})();
+</script>
+</body>
+</html>
